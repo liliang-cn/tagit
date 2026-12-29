@@ -15,8 +15,16 @@ import (
 	"github.com/liliang-cn/tagit/internal/tagitpath"
 )
 
+func defaultUIAddr() string {
+	if v, ok := os.LookupEnv("TAGIT_UI_ADDR"); ok {
+		return v
+	}
+	return "127.0.0.1:43820"
+}
+
 func main() {
 	acpPort := flag.Int("acp-port", 0, "TCP port for the ACP HTTP listener (0 disables ACP)")
+	uiAddr := flag.String("ui-addr", defaultUIAddr(), "Loopback address for the embedded Web UI (set \"off\" to disable)")
 	flag.Parse()
 
 	// Write a pid file so `tagit status` / `tagit stop` can find this daemon even
@@ -42,7 +50,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	daemon, err := app.NewDaemonWithOptions(app.DaemonOptions{ACPPort: *acpPort})
+	daemon, err := app.NewDaemonWithOptions(app.DaemonOptions{
+		ACPPort: *acpPort,
+		UIAddr:  *uiAddr,
+	})
 	if err != nil {
 		log.Fatalf("create daemon: %v", err)
 	}

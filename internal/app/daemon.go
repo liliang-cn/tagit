@@ -28,10 +28,12 @@ import (
 	"github.com/liliang-cn/tagit/internal/scheduler"
 	"github.com/liliang-cn/tagit/internal/sessions"
 	"github.com/liliang-cn/tagit/internal/slack"
+	"github.com/liliang-cn/tagit/internal/sqliteutil"
 	"github.com/liliang-cn/tagit/internal/store"
 	"github.com/liliang-cn/tagit/internal/syncdb"
 	"github.com/liliang-cn/tagit/internal/tagitpath"
 	"github.com/liliang-cn/tagit/internal/taskstore"
+	"github.com/liliang-cn/tagit/internal/webui"
 	workspacepkg "github.com/liliang-cn/tagit/internal/workspace"
 )
 
@@ -47,6 +49,7 @@ type acpService interface {
 type DaemonOptions struct {
 	WorkingDir   string
 	ACPPort      int
+	UIAddr       string
 	newACPServer func(acpserver.Config) (acpService, error)
 }
 
@@ -111,24 +114,27 @@ func NewDaemonWithOptions(opts DaemonOptions) (*Daemon, error) {
 	}
 	runner := run.NewService(registry)
 	runner.SetControlDir(controlDir)
-	// Enable TagIt's advisory cross-agent memory backend, best-effort. Any
-	// failure leaves the run.Service on its Nop default so the daemon still
-	// starts and runs are unaffected.
-	memPath := filepath.Join(tagitpath.HomeDir(), "memory", "cortex.db")
-	if err := os.MkdirAll(filepath.Dir(memPath), 0o755); err == nil {
-		if m, err := memory.NewAgentGo(memPath); err == nil {
-			runner.Memory = m
-		} else {
-			log.Printf("[memory] disabled (init failed): %v", err)
+	// Enable TagIt's advisory cross-agent memory backend, best-effort. Supports
+	// shared CortexDB (CORTEXDB_REMOTE or ~/.tagit/memory.json) with automatic
+	// fallback to embedded local CortexDB.
+	if m, err := memory.Open(controlDir); err == nil {
+		runner.Memory = m
+		if rep, ok := m.(memory.Reporter); ok {
+			info := rep.Info()
+			log.Printf("[memory] enabled mode=%s target=%s namespace=%s", info.Mode, info.Target, info.Namespace)
 		}
 	} else {
-		log.Printf("[memory] disabled (mkdir failed): %v", err)
+		log.Printf("[memory] disabled (init failed): %v", err)
 	}
 	queueBackend := newQueueBackend(controlDir)
 	historyBackend := newHistoryBackend(controlDir)
 	artifactBackend := newArtifactBackend(controlDir)
 	planService := plans.NewService(artifactBackend, workspacepkg.NewManager(wd, mem), mem)
 	server := api.NewServer(controlDir, queueBackend, historyBackend)
+	server.SetRegistry(registry)
+	server.SetMemory(runner.Memory)
+	server.SetUIAddr(opts.UIAddr)
+	server.SetUIHandler(webui.Handler())
 	var acp acpService
 	if opts.ACPPort > 0 {
 		acp, err = opts.acpFactory()(acpserver.Config{
@@ -268,7 +274,22 @@ func (d *Daemon) Run(ctx context.Context) error {
 		} else {
 			return fmt.Errorf("start daemon api: %w", err)
 		}
+	} else if u := d.api.UIURL(); u != "" {
+		log.Printf("tagitd web ui listening at %s", u)
 	}
+	_ = sqliteutil.Checkpoint(controlDir)
+	go func() {
+		walTicker := time.NewTicker(5 * time.Minute)
+		defer walTicker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-walTicker.C:
+				_ = sqliteutil.Checkpoint(controlDir)
+			}
+		}
+	}()
 	if err := d.startACP(ctx); err != nil {
 		return fmt.Errorf("start acp server: %w", err)
 	}

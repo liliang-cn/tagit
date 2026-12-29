@@ -50,6 +50,8 @@ func Open(workDir string) (*sql.DB, error) {
 	if _, err := db.Exec(`
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
+PRAGMA wal_autocheckpoint = 200;
+PRAGMA journal_size_limit = 4194304;
 -- Without a busy timeout SQLite gives up the instant another writer holds the
 -- lock, and the caller sees "database is locked (5)" rather than a short wait.
 -- TagIt writes events and artifacts from every agent in a run, so parallel and
@@ -210,4 +212,15 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_leases_status_updated ON scheduler_leas
 
 func alreadyExists(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "duplicate column name")
+}
+
+// Checkpoint flushes and truncates the SQLite WAL file for workDir so long-lived
+// daemons keep disk usage bounded.
+func Checkpoint(workDir string) error {
+	db, err := Open(workDir)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(`PRAGMA wal_checkpoint(TRUNCATE);`)
+	return err
 }

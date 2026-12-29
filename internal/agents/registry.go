@@ -357,6 +357,26 @@ func normalizeProfile(profile domain.AgentProfile) domain.AgentProfile {
 		profile.Args = []string{"-p", "{prompt}", "--permission-mode", "bypassPermissions"}
 		profile.UsePTY = true
 		profile.PromptTransport = domain.PromptTransportArgv
+	case "agy":
+		profile.Args = []string{"-p", "{prompt}", "--dangerously-skip-permissions"}
+		profile.UsePTY = true
+		profile.PromptTransport = domain.PromptTransportArgv
+	case "grok":
+		profile.Args = []string{"--no-memory", "-p", "{prompt}", "--always-approve"}
+		profile.UsePTY = true
+		profile.PromptTransport = domain.PromptTransportArgv
+	case "pi":
+		profile.Args = []string{"-p", "{prompt}"}
+		profile.UsePTY = true
+		profile.PromptTransport = domain.PromptTransportArgv
+	case "opencode":
+		profile.Args = []string{"run", "{prompt}"}
+		profile.UsePTY = true
+		profile.PromptTransport = domain.PromptTransportArgv
+	case "goose":
+		profile.Args = []string{"run", "--text", "{prompt}"}
+		profile.UsePTY = true
+		profile.PromptTransport = domain.PromptTransportArgv
 	}
 	if profile.PromptTransport == "" {
 		profile.PromptTransport = domain.PromptTransportArgv

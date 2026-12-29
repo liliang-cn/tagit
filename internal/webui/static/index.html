@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TagIt Console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2" width="12" height="12" rx="3" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M5.5 6h5M8 6v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">TagIt</span>
+        <span id="health-dot" class="status-dot idle" title="Daemon status"></span>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="queue">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Runs</span>
+          <span id="nav-badge-active" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="plans">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h5.5L13 6v7.5H4v-11Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.5 2.5V6H13" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <span>Plans</span>
+          <span id="nav-badge-plans" class="nav-badge warn hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="agents">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><rect x="3" y="4" width="10" height="8" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="6.2" cy="8" r="1" fill="currentColor"/><circle cx="9.8" cy="8" r="1" fill="currentColor"/><path d="M8 2v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Agents</span>
+        </button>
+        <button class="nav-item" data-view="memory">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><ellipse cx="8" cy="4" rx="5" ry="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 4v4c0 1.1 2.24 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.24 2 5 2s5-.9 5-2V8" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span>Memory</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div id="mem-pill" class="meta-line mono">memory: —</div>
+        <div id="db-pill" class="meta-line mono">sqlite: —</div>
+        <div class="sidebar-actions">
+          <button id="btn-theme" class="btn ghost sm" type="button" title="Toggle theme">Theme</button>
+          <button id="btn-refresh" class="btn ghost sm" type="button" title="Refresh data">Refresh</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="view-title" class="page-title">Runs</h1>
+          <div id="kpi-strip" class="kpi-strip">
+            <span class="kpi"><strong id="kpi-queue" class="mono">—</strong> jobs</span>
+            <span class="kpi"><strong id="kpi-approvals" class="mono">—</strong> approvals</span>
+            <span class="kpi"><strong id="kpi-sessions" class="mono">—</strong> sessions</span>
+            <span class="kpi"><strong id="kpi-events" class="mono">—</strong> events</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-new-task" class="btn primary" type="button">New Task</button>
+        </div>
+      </header>
+
+      <div id="banner-error" class="banner error hidden" role="alert"></div>
+
+      <!-- VIEW: QUEUE & RUNS -->
+      <section id="view-queue" class="view active">
+        <div class="toolbar">
+          <div class="seg" id="queue-filters" role="tablist">
+            <button class="seg-btn active" data-filter="all">All</button>
+            <button class="seg-btn" data-filter="active">Active</button>
+            <button class="seg-btn" data-filter="approval">Approvals</button>
+            <button class="seg-btn" data-filter="succeeded">Done</button>
+            <button class="seg-btn" data-filter="failed">Failed</button>
+          </div>
+          <input id="queue-search" class="input search" type="search" placeholder="Filter by prompt, repo, agent, job id...">
+        </div>
+
+        <div class="split">
+          <div class="pane list-pane" id="job-list"></div>
+          <div class="pane detail-pane" id="job-detail">
+            <div class="empty-state">
+              <p class="empty-title">Select a run to inspect</p>
+              <p class="empty-sub">Live SSE events, Curia scores, Rage review rounds, and final results appear here.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: PLANS -->
+      <section id="view-plans" class="view">
+        <div class="pane full-pane" id="plans-body"></div>
+      </section>
+
+      <!-- VIEW: AGENTS & CURIA -->
+      <section id="view-agents" class="view">
+        <div class="toolbar">
+          <div class="toolbar-note">Registered CLI profiles and live PATH availability.</div>
+          <div class="toolbar-actions">
+            <button id="btn-detect-agents" class="btn secondary" type="button">Detect CLIs</button>
+            <button id="btn-sync-agents" class="btn primary" type="button">Sync &amp; Prune</button>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Coding Agents</h2>
+              <span id="agents-count" class="mono muted">0</span>
+            </div>
+            <div id="agents-table"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Curia Senator Reputation</h2>
+              <span id="curia-count" class="mono muted">0</span>
+            </div>
+            <div id="curia-table"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: MEMORY -->
+      <section id="view-memory" class="view">
+        <div class="stack">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Recall Repository Memory</h2>
+              <span id="memory-backend-tag" class="pill mono">—</span>
+            </div>
+            <form id="memory-search-form" class="form-row">
+              <div class="field">
+                <label for="mem-repo">Repository path</label>
+                <input id="mem-repo" class="input mono" type="text" placeholder="/path/to/repo (optional)">
+              </div>
+              <div class="field grow">
+                <label for="mem-query">Query</label>
+                <input id="mem-query" class="input" type="text" placeholder="Search past runs and durable facts..." required>
+              </div>
+              <div class="field align-end">
+                <button class="btn primary" type="submit">Recall</button>
+              </div>
+            </form>
+            <div id="memory-results" class="mem-results"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Record Durable Note</h2>
+            </div>
+            <form id="memory-note-form" class="form-grid">
+              <div class="field">
+                <label for="note-repo">Repository path</label>
+                <input id="note-repo" class="input mono" type="text" placeholder="/path/to/repo" required>
+              </div>
+              <div class="field">
+                <label for="note-tags">Tags (comma separated)</label>
+                <input id="note-tags" class="input" type="text" placeholder="build, architecture, gotcha">
+              </div>
+              <div class="field full">
+                <label for="note-fact">Fact</label>
+                <textarea id="note-fact" class="input" rows="3" placeholder="e.g. Build requires GOWORK=off; run make test-race before releasing." required></textarea>
+              </div>
+              <div class="field full form-actions">
+                <span id="note-feedback" class="muted"></span>
+                <button class="btn primary" type="submit">Save Note</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- NEW TASK MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modal-title">New Coding Task</h2>
+        <button id="modal-close" class="btn ghost sm" type="button" aria-label="Close">Close</button>
+      </div>
+      <form id="submit-form" class="form-grid">
+        <div class="field full">
+          <label for="task-prompt">Prompt</label>
+          <textarea id="task-prompt" class="input" rows="4" placeholder="Describe the change, fix, or review you want the agent(s) to execute..." required></textarea>
+        </div>
+        <div class="field full">
+          <label for="task-cwd">Repository Directory</label>
+          <input id="task-cwd" class="input mono" type="text" placeholder="/Users/..." required>
+        </div>
+        <div class="field">
+          <label for="task-mode">Orchestration Mode</label>
+          <select id="task-mode" class="input">
+            <option value="rage">rage — iterative single agent + foreman</option>
+            <option value="collab">collab — starter + parallel delegates</option>
+            <option value="senate">senate — blind proposals + Curia vote</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="task-starter">Starter Agent</label>
+          <select id="task-starter" class="input"></select>
+        </div>
+        <div class="field full">
+          <label>Delegates (optional, for collab / senate)</label>
+          <div id="task-delegates" class="check-row"></div>
+        </div>
+        <div class="field full form-actions">
+          <span id="submit-error" class="text-danger"></span>
+          <button id="modal-cancel" class="btn secondary" type="button">Cancel</button>
+          <button id="btn-submit-task" class="btn primary" type="submit">Dispatch Run</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

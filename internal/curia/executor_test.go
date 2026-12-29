@@ -376,7 +376,10 @@ func TestReviewPromptUsesAnonymousProposalIDs(t *testing.T) {
 	}
 	senator := domain.AgentProfile{ID: "senator_3"}
 
-	prompt := reviewPrompt(req, proposals, senator)
+	prompt, byAnon := reviewPrompt(req, proposals, senator)
+	if byAnon["proposal_1"] != "prop_task_senator_1" || byAnon["proposal_2"] != "prop_task_senator_2" {
+		t.Fatalf("unexpected anonymous map: %v", byAnon)
+	}
 
 	// The prompt should NOT contain the author IDs
 	if strings.Contains(prompt, "senator_1") || strings.Contains(prompt, "senator_2") {

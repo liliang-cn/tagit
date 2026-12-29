@@ -68,9 +68,12 @@ else:
 func TestDispatcherExecute(t *testing.T) {
 	t.Parallel()
 
+	workDir := t.TempDir()
+	initDispatcherGitRepo(t, workDir)
+
 	mem := store.NewMemoryStore()
 	dispatcher := NewDispatcher("", runtime.NewSupervisor(dispatcherFakeAdapter{}), mem, mem)
-	result, err := dispatcher.Execute(context.Background(), "sess_dispatch", ".", "build feature", []NodeAssignment{
+	result, err := dispatcher.Execute(context.Background(), "sess_dispatch", workDir, "build feature", []NodeAssignment{
 		{
 			Node:    domain.TaskNodeSpec{ID: "task_a", Title: "Starter", Strategy: domain.TaskStrategyDirect},
 			Profile: domain.AgentProfile{ID: "starter", DisplayName: "Starter", Command: "starter"},
@@ -94,10 +97,13 @@ func TestDispatcherExecute(t *testing.T) {
 func TestDispatcherRunsReadyBatchConcurrently(t *testing.T) {
 	t.Parallel()
 
+	workDir := t.TempDir()
+	initDispatcherGitRepo(t, workDir)
+
 	mem := store.NewMemoryStore()
 	dispatcher := NewDispatcher("", runtime.NewSupervisor(dispatcherSlowAdapter{}), mem, mem)
 	started := time.Now()
-	result, err := dispatcher.Execute(context.Background(), "sess_parallel", ".", "parallel batch", []NodeAssignment{
+	result, err := dispatcher.Execute(context.Background(), "sess_parallel", workDir, "parallel batch", []NodeAssignment{
 		{
 			Node:    domain.TaskNodeSpec{ID: "task_a", Title: "A", Strategy: domain.TaskStrategyDirect},
 			Profile: domain.AgentProfile{ID: "starter-a", DisplayName: "Starter A", Command: "starter-a"},

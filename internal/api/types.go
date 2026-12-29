@@ -6,6 +6,7 @@ import (
 	"github.com/liliang-cn/tagit/internal/domain"
 	"github.com/liliang-cn/tagit/internal/events"
 	"github.com/liliang-cn/tagit/internal/history"
+	"github.com/liliang-cn/tagit/internal/memory"
 	"github.com/liliang-cn/tagit/internal/plans"
 	"github.com/liliang-cn/tagit/internal/queue"
 	"github.com/liliang-cn/tagit/internal/scheduler"
@@ -78,23 +79,50 @@ type RecoveryListResponse struct {
 
 // StatusResponse reports daemon-owned workspace status counters.
 type StatusResponse struct {
-	QueueItems           int    `json:"queue_items"`
-	Sessions             int    `json:"sessions"`
-	Artifacts            int    `json:"artifacts"`
-	RageReviews          int    `json:"rage_reviews"`
-	Events               int    `json:"events"`
-	ActiveLeases         int    `json:"active_leases"`
-	ReleasedLeases       int    `json:"released_leases"`
-	RecoveredLeases      int    `json:"recovered_leases"`
-	PendingApprovalTasks int    `json:"pending_approval_tasks"`
-	RecoverableSessions  int    `json:"recoverable_sessions"`
-	PreparedWorkspaces   int    `json:"prepared_workspaces"`
-	ReleasedWorkspaces   int    `json:"released_workspaces"`
-	ReclaimedWorkspaces  int    `json:"reclaimed_workspaces"`
-	MergedWorkspaces     int    `json:"merged_workspaces"`
-	SQLiteEnabled        bool   `json:"sqlite_enabled"`
-	SQLitePath           string `json:"sqlite_path"`
-	SQLiteBytes          int64  `json:"sqlite_bytes"`
+	QueueItems           int                 `json:"queue_items"`
+	Sessions             int                 `json:"sessions"`
+	Artifacts            int                 `json:"artifacts"`
+	RageReviews          int                 `json:"rage_reviews"`
+	Events               int                 `json:"events"`
+	ActiveLeases         int                 `json:"active_leases"`
+	ReleasedLeases       int                 `json:"released_leases"`
+	RecoveredLeases      int                 `json:"recovered_leases"`
+	PendingApprovalTasks int                 `json:"pending_approval_tasks"`
+	RecoverableSessions  int                 `json:"recoverable_sessions"`
+	PreparedWorkspaces   int                 `json:"prepared_workspaces"`
+	ReleasedWorkspaces   int                 `json:"released_workspaces"`
+	ReclaimedWorkspaces  int                 `json:"reclaimed_workspaces"`
+	MergedWorkspaces     int                 `json:"merged_workspaces"`
+	SQLiteEnabled        bool                `json:"sqlite_enabled"`
+	SQLitePath           string              `json:"sqlite_path"`
+	SQLiteBytes          int64               `json:"sqlite_bytes"`
+	UIURL                string              `json:"ui_url,omitempty"`
+	MemoryBackend        *memory.BackendInfo `json:"memory_backend,omitempty"`
+}
+
+// AgentsListResponse lists configured agent profiles with live availability.
+type AgentsListResponse struct {
+	Items []domain.AgentProfile `json:"items"`
+}
+
+// AgentsDetectRequest configures CLI auto-discovery.
+type AgentsDetectRequest struct {
+	Add          bool `json:"add,omitempty"`
+	PruneMissing bool `json:"prune_missing,omitempty"`
+}
+
+// MemoryRecallRequest queries TagIt's memory backend for one repository.
+type MemoryRecallRequest struct {
+	Repo  string `json:"repo"`
+	Query string `json:"query"`
+	Limit int    `json:"limit,omitempty"`
+}
+
+// MemoryNoteRequest stores a durable fact about one repository.
+type MemoryNoteRequest struct {
+	Repo string   `json:"repo"`
+	Fact string   `json:"fact"`
+	Tags []string `json:"tags,omitempty"`
 }
 
 // PlanActionSummary condenses execution-plan audit events into one inspectable view.

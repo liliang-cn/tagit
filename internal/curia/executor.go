@@ -354,18 +354,19 @@ func (e *Executor) scatterAndReview(ctx context.Context, req ExecuteRequest, quo
 		if target.proposal.ProposalID == "" {
 			continue
 		}
+		prompt, proposalByAnon := reviewPrompt(req, proposals, senator)
 		result, err := e.supervisor.RunCaptured(ctx, runtime.StartRequest{
 			ExecutionID: "curia_review_" + req.TaskID + "_" + senator.ID,
 			SessionID:   req.SessionID,
 			TaskID:      req.TaskID,
 			Profile:     senator,
-			Prompt:      reviewPrompt(req, proposals, senator),
+			Prompt:      prompt,
 			WorkingDir:  req.WorkingDir,
 		})
 		if err != nil {
 			return nil, winnerSelection{}, err
 		}
-		chosen := detectTargetProposal(result.Stdout, proposals, target.proposal.ProposalID)
+		chosen := detectTargetProposal(result.Stdout, proposals, proposalByAnon, target.proposal.ProposalID)
 		reviewScores := artifacts.BallotScoresView(result.Stdout)
 		reviewVeto := strings.Contains(strings.ToLower(result.Stdout), "veto")
 		rawScore := reviewScores.Correctness +
@@ -840,18 +841,18 @@ func scatterPrompt(req ExecuteRequest, senator domain.AgentProfile) string {
 	return b.String()
 }
 
-func reviewPrompt(req ExecuteRequest, proposals []proposalEnvelope, senator domain.AgentProfile) string {
+func reviewPrompt(req ExecuteRequest, proposals []proposalEnvelope, senator domain.AgentProfile) (string, map[string]string) {
 	var b strings.Builder
 	b.WriteString("TagIt Curia blind review phase.\n")
 	b.WriteString("Review the anonymous proposals below and choose the strongest one.\n")
 	b.WriteString("Task:\n")
 	b.WriteString(req.BasePrompt)
 	b.WriteString("\n\nProposals:\n")
-	// Build anonymous ID mapping to hide author identity
-	anonIDByProposal := make(map[string]string, len(proposals))
+	// Build anonymous ID mapping (proposal_N -> real ProposalID) to hide author identity.
+	proposalByAnon := make(map[string]string, len(proposals))
 	for i, proposal := range proposals {
 		anonID := fmt.Sprintf("proposal_%d", i+1)
-		anonIDByProposal[proposal.proposal.ProposalID] = anonID
+		proposalByAnon[anonID] = proposal.proposal.ProposalID
 		b.WriteString("- ")
 		b.WriteString(anonID)
 		b.WriteString(": ")
@@ -860,8 +861,7 @@ func reviewPrompt(req ExecuteRequest, proposals []proposalEnvelope, senator doma
 	}
 	b.WriteString("\nReply by naming the best proposal id (e.g., proposal_1) and giving a short critique.\n")
 	_ = senator
-	_ = anonIDByProposal // TODO: pass to ballot detection to map back
-	return b.String()
+	return b.String(), proposalByAnon
 }
 
 func chooseTargetProposal(reviewerID string, proposals []proposalEnvelope) proposalEnvelope {
@@ -876,13 +876,44 @@ func chooseTargetProposal(reviewerID string, proposals []proposalEnvelope) propo
 	return proposalEnvelope{}
 }
 
-func detectTargetProposal(output string, proposals []proposalEnvelope, fallback string) string {
+func detectTargetProposal(output string, proposals []proposalEnvelope, proposalByAnon map[string]string, fallback string) string {
 	for _, proposal := range proposals {
 		if strings.Contains(output, proposal.proposal.ProposalID) {
 			return proposal.proposal.ProposalID
 		}
 	}
+	// Map blind-review anonymous labels (proposal_N) back to real proposal IDs.
+	// Check from highest index downward so "proposal_10" never matches "proposal_1".
+	lower := strings.ToLower(output)
+	for i := len(proposals); i >= 1; i-- {
+		anonID := fmt.Sprintf("proposal_%d", i)
+		if realID, ok := proposalByAnon[anonID]; ok && realID != "" && containsWord(lower, anonID) {
+			return realID
+		}
+	}
 	return fallback
+}
+
+func containsWord(haystack, needle string) bool {
+	idx := 0
+	for {
+		pos := strings.Index(haystack[idx:], needle)
+		if pos < 0 {
+			return false
+		}
+		start := idx + pos
+		end := start + len(needle)
+		leftOK := start == 0 || !isIdentChar(haystack[start-1])
+		rightOK := end == len(haystack) || !isIdentChar(haystack[end])
+		if leftOK && rightOK {
+			return true
+		}
+		idx = start + 1
+	}
+}
+
+func isIdentChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_'
 }
 
 func collectProposalIDs(items []domain.ArtifactEnvelope) []string {

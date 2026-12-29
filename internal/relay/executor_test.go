@@ -22,8 +22,9 @@ func (fakeAdapter) BuildCommand(ctx context.Context, req runtime.StartRequest) (
 func TestExecuteRelayGraph(t *testing.T) {
 	t.Parallel()
 
+	workDir := t.TempDir()
 	executor := NewExecutor(runtime.NewSupervisor(fakeAdapter{}), store.NewMemoryStore())
-	result, err := executor.Execute(context.Background(), "sess_1", ".", "build feature", []NodeAssignment{
+	result, err := executor.Execute(context.Background(), "sess_1", workDir, "build feature", []NodeAssignment{
 		{
 			Node:    domain.TaskNodeSpec{ID: "task_a", Title: "Starter", Strategy: domain.TaskStrategyDirect},
 			Profile: domain.AgentProfile{ID: "starter", DisplayName: "Starter", Command: "starter"},
@@ -55,9 +56,10 @@ func (slowFakeAdapter) BuildCommand(ctx context.Context, req runtime.StartReques
 func TestExecuteRelayGraphRunsReadyNodesConcurrently(t *testing.T) {
 	t.Parallel()
 
+	workDir := t.TempDir()
 	executor := NewExecutor(runtime.NewSupervisor(slowFakeAdapter{}), store.NewMemoryStore())
 	started := time.Now()
-	result, err := executor.Execute(context.Background(), "sess_2", ".", "parallel batch", []NodeAssignment{
+	result, err := executor.Execute(context.Background(), "sess_2", workDir, "parallel batch", []NodeAssignment{
 		{
 			Node:    domain.TaskNodeSpec{ID: "task_a", Title: "A", Strategy: domain.TaskStrategyDirect},
 			Profile: domain.AgentProfile{ID: "starter-a", DisplayName: "Starter A", Command: "starter-a"},

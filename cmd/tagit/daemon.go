@@ -76,6 +76,12 @@ func parseStartArgs(args []string) ([]string, error) {
 				return nil, fmt.Errorf("--acp-port requires a value")
 			}
 			tagitdArgs = append(tagitdArgs, "--acp-port", args[i])
+		case "--ui-addr":
+			i++
+			if i >= len(args) {
+				return nil, fmt.Errorf("--ui-addr requires a value")
+			}
+			tagitdArgs = append(tagitdArgs, "--ui-addr", args[i])
 		default:
 			return nil, fmt.Errorf("unknown flag for start: %s", args[i])
 		}

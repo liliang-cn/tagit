@@ -19,6 +19,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/liliang-cn/tagit/internal/api"
+	"github.com/liliang-cn/tagit/internal/domain"
 	"github.com/liliang-cn/tagit/internal/memory"
 	"github.com/liliang-cn/tagit/internal/queue"
 )
@@ -31,6 +32,17 @@ type Daemon interface {
 	QueueList(ctx context.Context) ([]queue.Request, error)
 	QueueCancel(ctx context.Context, id string) (queue.Request, error)
 	ResultShow(ctx context.Context, sessionID string) (api.ResultShowResponse, error)
+}
+
+// AgentLister is an optional Daemon capability for listing registered agents.
+type AgentLister interface {
+	AgentsList(ctx context.Context) ([]domain.AgentProfile, error)
+}
+
+// JobApprover is an optional Daemon capability for approving or rejecting queued jobs.
+type JobApprover interface {
+	QueueApprove(ctx context.Context, id string) (queue.Request, error)
+	QueueReject(ctx context.Context, id string) (queue.Request, error)
 }
 
 // Options configures the MCP server.
@@ -119,6 +131,26 @@ func NewServer(opts Options) *mcp.Server {
 			Title:       "Cancel a job",
 			Description: "Cancel a queued or running TagIt job.",
 		}, h.jobCancel)
+		if _, ok := opts.Daemon.(JobApprover); ok {
+			mcp.AddTool(server, &mcp.Tool{
+				Name:        "tagit_approve",
+				Title:       "Approve a job",
+				Description: "Approve a TagIt job waiting in awaiting_approval so execution resumes.",
+			}, h.jobApprove)
+			mcp.AddTool(server, &mcp.Tool{
+				Name:        "tagit_reject",
+				Title:       "Reject a job",
+				Description: "Reject a TagIt job waiting in awaiting_approval.",
+			}, h.jobReject)
+		}
+	}
+	if _, ok := opts.Daemon.(AgentLister); ok {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "tagit_agents",
+			Title:       "List coding agents",
+			Description: "List registered TagIt coding-agent profiles and whether each CLI is currently available.",
+			Annotations: readOnly,
+		}, h.agentsList)
 	}
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tagit_job_list",

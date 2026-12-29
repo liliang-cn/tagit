@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	agdomain "github.com/liliang-cn/agent-go/v2/pkg/domain"
-	agmemory "github.com/liliang-cn/agent-go/v2/pkg/memory"
-	agstore "github.com/liliang-cn/agent-go/v2/pkg/store"
+	agdomain "github.com/liliang-cn/agent-go/v3/pkg/domain"
+	agmemory "github.com/liliang-cn/agent-go/v3/pkg/memory"
+	agstore "github.com/liliang-cn/agent-go/v3/pkg/store"
 )
 
 // recallOverfetchFactor controls how many raw hits Recall asks the store for
